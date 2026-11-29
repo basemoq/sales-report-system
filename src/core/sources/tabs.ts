@@ -22,6 +22,12 @@ export interface TabsReport {
   warehouse: string | null
   /** The `Date/Time:` the report was generated. */
   generatedOn: Date | null
+  /**
+   * Every `User Id:` the file carries (upper-cased, no repeats). Two TABS files
+   * pulled for the same user are the same report; pulled for different users
+   * they are different money.
+   */
+  userIds: string[]
   /** Sections found in the file, for showing what was actually read. */
   sectionsFound: string[]
 }
@@ -90,6 +96,7 @@ export function parseTabsReport(items: readonly PdfTextItem[]): TabsReport {
     totals,
     warehouse: findLabelledValue(items, 'Warehouse:'),
     generatedOn: parseDateCell(findLabelledValue(items, 'Date/Time:')),
+    userIds: findAllLabelledValues(items, 'User Id:'),
     sectionsFound,
   }
 }
@@ -114,4 +121,29 @@ function findLabelledValue(items: readonly PdfTextItem[], label: string): string
     if (value !== '') return value
   }
   return null
+}
+
+/**
+ * Every value of a banner label that repeats down the pages (`User Id:` heads
+ * each section), drawn either as a label with its value to the right or as one
+ * run (`User Id: SW0348`). Upper-cased, in order of appearance, no repeats.
+ */
+function findAllLabelledValues(items: readonly PdfTextItem[], label: string): string[] {
+  const key = labelKey(label)
+  const name = label.replace(/:\s*$/, '').trim().toLowerCase()
+  const found: string[] = []
+  const add = (value: string | null | undefined) => {
+    const v = (value ?? '').trim().toUpperCase()
+    if (v !== '' && !found.includes(v)) found.push(v)
+  }
+  for (const item of items) {
+    if (labelKey(item.text) === key) {
+      add(valueRightOf(items, item, (text) => text.trim() !== '')?.text)
+      continue
+    }
+    const text = item.text.trim()
+    const colon = text.indexOf(':')
+    if (colon > 0 && text.slice(0, colon).trim().toLowerCase() === name) add(text.slice(colon + 1))
+  }
+  return found
 }

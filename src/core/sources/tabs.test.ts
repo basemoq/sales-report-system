@@ -172,4 +172,26 @@ describe('parseTabsReport', () => {
 
     expect(parseTabsReport(items).totals.billPayment).toBe(0)
   })
+
+  it('reads every User Id the file carries, as a label with a value or as one run', () => {
+    const items = [
+      ...banner(1),
+      at(1, 897, 369, 'Bill Payment Report'),
+      at(1, 871, 432, 'User Id:'),
+      at(1, 871, 472, 'sw0348'),
+      ...grandTotal(1, 570, '10'),
+      ...banner(2),
+      at(2, 895, 386, 'Ordring Report'),
+      at(2, 871, 432, 'User Id: SW0349'),
+      at(2, 871, 600, 'User Id:'),
+      at(2, 871, 640, 'SW0348'),
+      ...grandTotal(2, 877, '5'),
+    ]
+    expect(parseTabsReport(items).userIds).toEqual(['SW0348', 'SW0349'])
+  })
+
+  it('reads no users from a file without a User Id', () => {
+    const items = [...banner(1), at(1, 897, 369, 'Bill Payment Report'), ...grandTotal(1, 570, '10')]
+    expect(parseTabsReport(items).userIds).toEqual([])
+  })
 })

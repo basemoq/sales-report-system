@@ -33,6 +33,7 @@ const tabs = (
   totals,
   warehouse: 'WFW430',
   generatedOn: null,
+  userIds: [],
   sectionsFound: [],
 })
 
