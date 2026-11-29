@@ -10,6 +10,7 @@ import type { CacoTransaction } from '../core/sources/caco'
 import { getIngestedHashes } from '../db/store'
 import { ReceiptCode } from './ReceiptCode'
 import { WarningsBubble } from './WarningsBubble'
+import { LevelBars } from './LevelBars'
 import { Icon, type IconName } from './Icon'
 
 /**
@@ -322,9 +323,10 @@ export function UploadPanel({ onBuilt, transactions }: Props) {
         </div>
       )}
 
+      {/* `role="status"` so the wait is announced, not only drawn. */}
       {busy && (
-        <div className="note info">
-          <Icon name="info" />
+        <div className="note info" role="status">
+          <LevelBars />
           <p>جارٍ المعالجة… قراءة صورة قد تستغرق بعض الوقت. تقدر تضيف ملفات أثناء ذلك.</p>
         </div>
       )}

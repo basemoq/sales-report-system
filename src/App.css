@@ -1569,6 +1569,67 @@ details[open] > summary .collapsible-arrow {
   margin-top: 0;
 }
 
+/* ---------- the processing meter ---------- */
+
+/*
+ * Five bars in the note's icon slot, so the longest wait in the app has
+ * something alive in it. `currentColor` means the bars take the note's own
+ * colour and need no token of their own. Only `transform` is animated, so this
+ * costs no layout work while a file is being read.
+ */
+.level-bars {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--brand);
+}
+
+.level-bars i {
+  width: 0.13rem;
+  height: 100%;
+  border-radius: 100px;
+  background: currentColor;
+  animation: level-bars 1.2s ease-in-out infinite;
+}
+
+/* Staggered out of step with each other, or the five read as one block. */
+.level-bars i:nth-child(1) { animation-delay: -0.60s; }
+.level-bars i:nth-child(2) { animation-delay: -0.24s; }
+.level-bars i:nth-child(3) { animation-delay: -0.84s; }
+.level-bars i:nth-child(4) { animation-delay: -0.42s; }
+.level-bars i:nth-child(5) { animation-delay: -1.08s; }
+
+@keyframes level-bars {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+
+  30% {
+    transform: scaleY(1);
+  }
+
+  60% {
+    transform: scaleY(0.5);
+  }
+}
+
+/*
+ * The blanket rule below flattens every animation to its last frame, which for
+ * these bars is a quarter height — five stubs that look like a broken mark
+ * rather than a quiet one. Standing them up full height instead keeps the slot
+ * legible, and the sentence beside them already says what is happening.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .level-bars i {
+    transform: scaleY(1);
+  }
+}
+
 /* ---------- motion, for those who would rather not ---------- */
 
 /*
