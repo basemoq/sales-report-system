@@ -1,4 +1,4 @@
-import { checkTabsShop } from './tabsShop'
+import { collectTabs, type TabsFile } from './tabsMerge'
 import {
   buildDailyFigures,
   exclusionReport,
@@ -30,7 +30,7 @@ import {
   parseMadaReconciliation,
   type MadaReconciliation,
 } from './sources/mada'
-import { parseTabsReport, type TabsReport } from './sources/tabs'
+import { parseTabsReport } from './sources/tabs'
 import { readWorkbook, type SheetData } from './workbook'
 
 export interface UploadedFile {
@@ -298,7 +298,9 @@ async function recognise(
         items: scanned,
         reason: picture
           ? 'الصورة لا تُقرأ كإيصال موازنة مدى ولا كتقرير TABS — صوّرها كاملة وواضحة وأعد المحاولة.'
-          : 'ملف PDF غير معروف — ليس تقرير TABS ولا إيصال موازنة مدى.',
+          : /tabs/i.test(file.fileName)
+            ? 'اسم الملف يدل على TABS، لكن محتواه لا يُقرأ كتقرير TABS المجمّع (Consolidated Report) — اسحب التقرير المجمّع وارفعه.'
+            : 'ملف PDF غير معروف — ليس تقرير TABS ولا إيصال موازنة مدى.',
       }
     } catch (cause) {
       return {
@@ -357,7 +359,11 @@ export async function buildDailyReport(
 
   let caco: CacoSummary | undefined
   let detailed: CacoDetailed | undefined
-  let tabs: TabsReport | undefined
+  /**
+   * A day can have a TABS file per TABS user. Every one is read; `collectTabs`
+   * counts the same report once and adds up different ones.
+   */
+  const tabsFiles: TabsFile[] = []
   /**
    * A day can close on more than one terminal, and each prints its own slip.
    * They are kept apart and added up at the end: taking the last one read
@@ -397,8 +403,7 @@ export async function buildDailyReport(
         detailed = parseCacoDetailed(outcome.sheets!)
         break
       case 'tabs':
-        if (tabs !== undefined) warnings.push(secondFileWarning(outcome.file.fileName, 'tabs'))
-        tabs = parseTabsReport(outcome.items!)
+        tabsFiles.push({ fileName: outcome.file.fileName, report: parseTabsReport(outcome.items!) })
         break
       case 'mada':
         madaReceipts.push(parseMadaReconciliation(outcome.items!))
@@ -413,7 +418,7 @@ export async function buildDailyReport(
     )
   }
 
-  if (caco === undefined && detailed === undefined && tabs === undefined && mada === undefined) {
+  if (caco === undefined && detailed === undefined && tabsFiles.length === 0 && mada === undefined) {
     // Why each file was turned away goes with the message: without it the
     // operator is told only that nothing worked, which is the one thing they
     // already know.
@@ -426,13 +431,13 @@ export async function buildDailyReport(
   }
 
   // A TABS file pulled for another warehouse is another branch's money: it is
-  // left out of the figures, and the operator is told so in so many words.
+  // left out of the figures, and the operator is told so in so many words. The
+  // other TABS files still count.
   const fileErrors: string[] = []
-  const tabsShop = checkTabsShop(tabs, caco?.parameters.shopId ?? detailed?.parameters.shopId)
-  if (!tabsShop.ok) {
-    fileErrors.push(tabsShop.error!)
-    tabs = undefined
-  }
+  const collected = collectTabs(tabsFiles, caco?.parameters.shopId ?? detailed?.parameters.shopId)
+  fileErrors.push(...collected.errors)
+  warnings.push(...collected.notes)
+  const tabs = collected.tabs
 
   // The BSS rows come from the summary, or from the detailed export when only
   // that was uploaded — both describe the same split.
@@ -442,7 +447,7 @@ export async function buildDailyReport(
   if (caco === undefined && detailed === undefined) missingSources.push('CACO')
   // A TABS file turned away was uploaded: the red message says why, and saying
   // «not uploaded» beside it would contradict it.
-  if (tabs === undefined && tabsShop.ok) missingSources.push('TABS')
+  if (tabs === undefined && !collected.rejected) missingSources.push('TABS')
   if (mada === undefined) missingSources.push('موازنة مدى')
 
   // A slip cut into strips and photographed one piece at a time is one
