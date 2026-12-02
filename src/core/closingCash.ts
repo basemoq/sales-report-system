@@ -29,6 +29,16 @@ export interface ClosingCash {
        * CACO. `null` from a control center that does not send it yet.
        */
       difference: number | null
+      /**
+       * Closings saved without the BSS total (it reads 0), so they have no
+       * difference of their own to trust: the form reports the whole day as a
+       * surplus. They are left out of `difference`, and the report must not
+       * stand CACO in for it — CACO books a sale under the login that rang it,
+       * which is not always the till that took the money (1 December 2026:
+       * -714.28 on one employee while the day's cash matched the deposit).
+       * Their cash is proved once for the branch, against the deposit.
+       */
+      unchecked?: number
       closings: number
     }
   >
@@ -58,8 +68,9 @@ export interface CashCheck {
   msap: number | null
   /**
    * The closing's own difference: below zero is a shortage. `null` when no
-   * closing was recorded. From a control center that does not send it, the
-   * older sum against CACO stands in.
+   * closing was recorded, or when every closing lacked its BSS total
+   * (`unchecked`). From a control center that does not send either, the older
+   * sum against CACO stands in.
    */
   difference: number | null
 }
@@ -86,7 +97,9 @@ export function checkCash(employee: EmployeeSummary, closing: ClosingCash): Cash
       ? null
       : entry.difference !== null && entry.difference !== undefined
         ? round2(entry.difference) || 0
-        : round2((cash ?? 0) + (span ?? 0) - cacoCash - cacoSpan - (tabs ?? 0)) || 0,
+        : (entry.unchecked ?? 0) > 0
+          ? null
+          : round2((cash ?? 0) + (span ?? 0) - cacoCash - cacoSpan - (tabs ?? 0)) || 0,
   }
 }
 
@@ -99,7 +112,7 @@ export function readReply(data: unknown, id: string): ClosingCash | null | undef
   const byUser: ClosingCash['byUser'] = {}
   for (const [user, value] of Object.entries(message.byUser as Record<string, unknown>)) {
     const entry = value as
-      | { cash?: unknown; span?: unknown; tabs?: unknown; msap?: unknown; difference?: unknown; closings?: unknown }
+      | { cash?: unknown; span?: unknown; tabs?: unknown; msap?: unknown; difference?: unknown; unchecked?: unknown; closings?: unknown }
       | null
     const cash = Number(entry?.cash)
     if (!Number.isFinite(cash)) continue
@@ -114,6 +127,7 @@ export function readReply(data: unknown, id: string): ClosingCash | null | undef
       tabs: tabs !== null && Number.isFinite(tabs) ? tabs : null,
       msap: msap !== null && Number.isFinite(msap) ? msap : null,
       difference: difference !== null && Number.isFinite(difference) ? difference : null,
+      unchecked: Math.max(0, Number(entry?.unchecked) || 0),
       closings: Math.max(0, Number(entry?.closings) || 0),
     }
   }
@@ -176,5 +190,27 @@ export function checkSpan(checks: readonly CashCheck[], reconciliation: number):
     closingSpan,
     reconciliation: round2(reconciliation),
     difference: round2(closingSpan - reconciliation) || 0,
+  }
+}
+
+/**
+ * The day's cash, checked once for the branch like SPAN: the cash the
+ * employees counted at closing against the deposit the report works out
+ * (sales less cards). A shortage is only ever read here — a till that rang
+ * another login's sale is not a shortage, the missing money is.
+ */
+export interface DepositCheck {
+  closingCash: number
+  deposit: number
+  /** Closing cash − deposit: below zero is a shortage. */
+  difference: number
+}
+
+export function checkDeposit(closing: ClosingCash, deposit: number): DepositCheck {
+  const closingCash = round2(Object.values(closing.byUser).reduce((sum, entry) => sum + entry.cash, 0))
+  return {
+    closingCash,
+    deposit: round2(deposit),
+    difference: round2(closingCash - deposit) || 0,
   }
 }

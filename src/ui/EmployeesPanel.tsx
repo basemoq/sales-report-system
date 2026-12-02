@@ -3,6 +3,7 @@ import {
   CASH_METHOD,
   SPAN_METHOD,
   checkCash,
+  checkDeposit,
   checkSpan,
   requestClosingCash,
   type CashCheck,
@@ -23,6 +24,11 @@ interface Props {
    * closings' SPAN against; `null` when no receipt was read.
    */
   reconciliation?: number | null
+  /**
+   * The cash deposit the day's figures work out (sales less cards), to prove
+   * the closings' cash against; `null` when the figures are not ready.
+   */
+  cashDeposit?: number | null
 }
 
 /**
@@ -103,6 +109,7 @@ export function EmployeesPanel({
   reportDate,
   id = 'employee-report',
   reconciliation = null,
+  cashDeposit = null,
 }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const shopId = employees.find((employee) => employee.shopId)?.shopId ?? null
@@ -149,6 +156,11 @@ export function EmployeesPanel({
     ? checks.filter((check) => check.difference !== null && check.difference <= -0.005).length
     : 0
   const span = checks && reconciliation !== null ? checkSpan(checks, reconciliation) : null
+  // The cash is proved once for the branch, against the deposit. A closing that could not be tied to a login
+  // has cash this sum would miss, so no verdict is given until it is: a false shortage is worse than none.
+  const deposit =
+    cash && cashDeposit !== null && cash.unmatched.length === 0 ? checkDeposit(cash, cashDeposit) : null
+  const depositShort = deposit !== null && deposit.difference <= -0.005
   // CACO's cash and SPAN first, then any other method; the closing's own columns come after them all.
   const found = [...new Set(employees.flatMap((employee) => Object.keys(employee.byPaymentMethod)))]
   const lead = [CASH_METHOD, SPAN_METHOD].filter((method) => found.includes(method))
@@ -185,13 +197,21 @@ export function EmployeesPanel({
             <span className={differenceTone(differenceTotal)} data-cash-brief>
               {shortages > 0
                 ? `عجز عند ${formatCount(shortages)} · الفرق ${formatMoney(differenceTotal)} ريال`
-                : 'الكاش مطابق لإغلاق الشفت'}
+                : depositShort
+                  ? `عجز في الإيداع ${formatMoney(deposit.difference)} ريال`
+                  : 'الكاش مطابق لإغلاق الشفت'}
             </span>
           </>
         )}
       </p>
       {cash && cash.unmatched.length > 0 && (
         <p className="muted closing-cash-note">إغلاقات لم تُطابَق بيوزر: {cash.unmatched.join('، ')}.</p>
+      )}
+      {deposit && (
+        <p className={`span-check ${differenceTone(deposit.difference)}`} data-deposit-check>
+          الكاش: التقفيلات {formatMoney(deposit.closingCash)} · الإيداع {formatMoney(deposit.deposit)} ·{' '}
+          {Math.abs(deposit.difference) < 0.005 ? 'مطابق' : `الفرق ${formatMoney(deposit.difference)}`}
+        </p>
       )}
       {span && (
         <p className={`span-check ${differenceTone(span.difference)}`} data-span-check>

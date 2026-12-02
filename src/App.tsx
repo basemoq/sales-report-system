@@ -532,6 +532,7 @@ export default function App() {
             <EmployeesPanel
               employees={report.employees}
               reportDate={report.reportDate}
+              cashDeposit={figures?.cashDeposit ?? null}
               reconciliation={(() => {
                 // Read off the receipt, or typed in when it would not read: either is the day's slip.
                 if (figures === null) return null
