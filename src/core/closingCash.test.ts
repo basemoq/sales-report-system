@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkCash, checkSpan, readReply, requestClosingCash } from './closingCash'
+import { checkCash, checkDeposit, checkSpan, readReply, requestClosingCash } from './closingCash'
 import type { EmployeeSummary } from './model'
 
 const employee = (userId: string, cash?: number, span = 0): EmployeeSummary => ({
@@ -133,8 +133,8 @@ describe('readReply', () => {
     )
     expect(reply).toEqual({
       byUser: {
-        'BASEM.ALAWALGY': { cash: 400.5, span: 120, tabs: 50.25, msap: 30, difference: -3, closings: 2 },
-        'ALI.TEST': { cash: 10, span: null, tabs: null, msap: null, difference: null, closings: 0 },
+        'BASEM.ALAWALGY': { cash: 400.5, span: 120, tabs: 50.25, msap: 30, difference: -3, unchecked: 0, closings: 2 },
+        'ALI.TEST': { cash: 10, span: null, tabs: null, msap: null, difference: null, unchecked: 0, closings: 0 },
       },
       unmatched: ['خالد'],
     })
@@ -144,5 +144,53 @@ describe('readReply', () => {
 describe('requestClosingCash', () => {
   it('resolves nothing standalone, without a parent to ask', async () => {
     expect(await requestClosingCash({ shopId: 'WFW430', from: '2026-10-18', to: '2026-10-18' })).toBeNull()
+  })
+})
+
+describe('closings without the BSS total, and the cash proved against the deposit (1 December 2026)', () => {
+  // Basem closed with BSS 0: cash 855 + SPAN 1247.85. CACO booked 740.01 + 2077.12 under his login, which is not the
+  // money his till took. Set against CACO that read -714.28, while the day's cash matched the deposit exactly.
+  const entry = (unchecked: number, difference: number | null = null) => ({
+    cash: 855, span: 1247.85, tabs: null, msap: 0, difference, unchecked, closings: 1,
+  })
+  const caco = employee('Basem.Alawalgy', 740.01, 2077.12)
+
+  it('does not stand CACO in for a closing that has no BSS', () => {
+    const check = checkCash(caco, { byUser: { 'BASEM.ALAWALGY': entry(1) }, unmatched: [] })
+    expect(check.difference).toBeNull()
+    expect(check.cash).toBe(855)
+  })
+
+  it('keeps the difference of the closings that do have one', () => {
+    const check = checkCash(caco, { byUser: { 'BASEM.ALAWALGY': entry(1, -12.5) }, unmatched: [] })
+    expect(check.difference).toBe(-12.5)
+  })
+
+  it('still falls back to CACO for a control center that sends neither', () => {
+    const old = { byUser: { 'BASEM.ALAWALGY': { cash: 855, span: 1247.85, tabs: null, msap: null, difference: null, closings: 1 } }, unmatched: [] }
+    expect(checkCash(caco, old).difference).toBe(-714.28)
+  })
+
+  it('reads the unchecked count from the reply, and none from an older reply', () => {
+    const reply = readReply(
+      { type: 'sales-report:closing-cash', id: 'a', byUser: { X: { cash: 1, span: 1, difference: null, unchecked: 2, closings: 2 }, Y: { cash: 1, closings: 1 } }, unmatched: [] },
+      'a',
+    )
+    expect(reply?.byUser.X.unchecked).toBe(2)
+    expect(reply?.byUser.Y.unchecked).toBe(0)
+  })
+
+  it('proves the branch cash once: the employees\' cash against the deposit, whoever rang the sale', () => {
+    const closing = {
+      byUser: { 'BADER.ALTHUBYANI': { ...entry(1), cash: 2810.5 }, 'BASEM.ALAWALGY': entry(1), 'MALEK.ALSHAREEF': { ...entry(0, 0), cash: 1125 } },
+      unmatched: [],
+    }
+    expect(checkDeposit(closing, 4790.5)).toEqual({ closingCash: 4790.5, deposit: 4790.5, difference: 0 })
+  })
+
+  it('reads a real shortage against the deposit, and a surplus', () => {
+    const closing = { byUser: { A: { ...entry(0, 0), cash: 900 } }, unmatched: [] }
+    expect(checkDeposit(closing, 1000).difference).toBe(-100)
+    expect(checkDeposit(closing, 850).difference).toBe(50)
   })
 })
