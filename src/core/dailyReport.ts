@@ -1,4 +1,5 @@
-import ExcelJS from 'exceljs'
+/* Types only; the module itself is loaded in `fillDailyTemplate`. See workbook.ts. */
+import type ExcelJS from 'exceljs'
 import type { CacoDetailed, CacoSummary, CacoTransaction } from './sources/caco'
 import type { CardTotals, MadaReconciliation } from './sources/mada'
 import type { TabsReport, TabsTotals } from './sources/tabs'
@@ -653,7 +654,8 @@ export async function fillDailyTemplate(
   figures: DailyFigures,
   header: TemplateHeader = {},
 ): Promise<FillResult> {
-  const workbook = new ExcelJS.Workbook()
+  const { default: Excel } = await import('exceljs')
+  const workbook = new Excel.Workbook()
   await workbook.xlsx.load(templateBytes)
 
   const sheet = workbook.worksheets[0]

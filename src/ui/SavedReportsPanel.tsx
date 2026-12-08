@@ -62,14 +62,21 @@ export function SavedReportsPanel({ refreshToken, onDownload }: Props) {
           <Icon name="archive" />
           التقارير المحفوظة
         </h2>
-        <div className="empty">
-          <Icon name="document" />
-          <p>لا توجد تقارير محفوظة بعد.</p>
-        </div>
-        {error && (
+        {/*
+          * An empty list and a failed read look the same from here, so the
+          * reassuring line is only true when nothing went wrong. On a failure
+          * the archive may well be full; saying it is empty would be the app
+          * telling the user something it does not know.
+          */}
+        {error === null ? (
+          <div className="empty">
+            <Icon name="document" />
+            <p>لا توجد تقارير محفوظة بعد.</p>
+          </div>
+        ) : (
           <div className="note error">
             <Icon name="error" />
-            <p>{error}</p>
+            <p>تعذّرت قراءة التقارير المحفوظة: {error}</p>
           </div>
         )}
       </section>
@@ -96,7 +103,7 @@ export function SavedReportsPanel({ refreshToken, onDownload }: Props) {
               <th>اليوم</th>
               <th>المعرض</th>
               <th>الفرع</th>
-              <th>إجمالى المبيعات</th>
+              <th>إجمالي المبيعات</th>
               <th>حُفظ في</th>
               <th></th>
             </tr>

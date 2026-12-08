@@ -1,4 +1,10 @@
-import ExcelJS from 'exceljs'
+/*
+ * Types only, so the import is erased at build time. ExcelJS is ~1 MB and
+ * nothing on the first screen needs it: it is loaded below, when a workbook
+ * actually has to be read. Tesseract and the barcode reader are already
+ * loaded this way.
+ */
+import type ExcelJS from 'exceljs'
 
 export type CellValue = string | number | boolean | Date | null
 
@@ -62,7 +68,8 @@ export async function readWorkbook(fileName: string, bytes: ArrayBuffer): Promis
     )
   }
 
-  const workbook = new ExcelJS.Workbook()
+  const { default: Excel } = await import('exceljs')
+  const workbook = new Excel.Workbook()
   await workbook.xlsx.load(bytes)
 
   return workbook.worksheets.map((sheet) => {

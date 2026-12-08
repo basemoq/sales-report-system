@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
 /**
@@ -24,6 +24,7 @@ export function WarningsBubble({
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const listId = useId()
 
   useEffect(() => {
     if (!open) return
@@ -59,6 +60,7 @@ export function WarningsBubble({
         type="button"
         className={open ? 'warn-button is-open' : 'warn-button'}
         aria-expanded={open}
+        aria-controls={listId}
         aria-label={label}
         onClick={() => setOpen((shown) => !shown)}
       >
@@ -67,8 +69,15 @@ export function WarningsBubble({
         <span className="warn-label">{label}</span>
       </button>
 
+      {/*
+        * A disclosure, not a dialog. It was marked `role="dialog"` without ever
+        * taking focus and without being modal, so a screen reader announced a
+        * dialog that was not there and left the warnings to be hunted for. The
+        * button's `aria-expanded` and `aria-controls` describe what this is:
+        * a list that opens under its button.
+        */}
       {open && (
-        <div className="warn-bubble" role="dialog" aria-label={label}>
+        <div className="warn-bubble" id={listId}>
           <ul>
             {warnings.map((warning, index) => (
               <li key={index}>{warning}</li>

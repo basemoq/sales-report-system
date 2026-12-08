@@ -290,11 +290,16 @@ input[type='text']:hover {
   border-color: var(--brand);
 }
 
+/*
+ * The border carries the focus on its own: `--brand` against the card measures
+ * 10.2:1 in light and 6.9:1 in dark. A `--brand-soft` ring used to sit around
+ * it at 1.15:1 and 1.12:1 — below the 3:1 a focus indicator has to clear, and
+ * invisible on screen — so it was doing nothing but costing a repaint.
+ */
 select:focus,
 input[type='text']:focus {
   outline: none;
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 /* ---------- drop zone ---------- */
@@ -321,9 +326,12 @@ input[type='text']:focus {
   background: var(--brand-soft);
 }
 
+/*
+ * The file input inside draws the page's own focus ring, and the border turns
+ * `--brand` with it. The third copy of the dead `--brand-soft` ring was here.
+ */
 .dropzone:focus-within {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 .dropzone.is-busy {
@@ -877,10 +885,10 @@ input[type='text']:focus {
   border-color: var(--line-strong);
 }
 
+/* Same dead ring as the selects above. */
 .cell-input:focus {
   border-color: var(--brand);
   outline: none;
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 /* A nil figure, faint enough that typing over it does not start with deleting

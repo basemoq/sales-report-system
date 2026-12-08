@@ -122,7 +122,7 @@ export function FiguresPanel({
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={2}>إجمالى المبيعات</th>
+              <th colSpan={2}>إجمالي المبيعات</th>
               <th className="num">{formatMoney(figures.totalSales)}</th>
             </tr>
           </tfoot>
