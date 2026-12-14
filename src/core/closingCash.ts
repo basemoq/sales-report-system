@@ -77,7 +77,14 @@ export interface CashCheck {
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 
-export function checkCash(employee: EmployeeSummary, closing: ClosingCash): CashCheck {
+/**
+ * The difference per employee (the owner's call, 14 December 2026 — it replaces the 11 November one that took it
+ * from the closing itself): cash is checked first, for the branch, against the deposit. When it matches, every
+ * difference is zero and nothing else is looked at (`settled`). When it does not, each employee's difference is
+ * what he closed with (cash + SPAN) against what CACO books for him — which is also his BSS corrected, so the BSS he
+ * typed and the difference stored in his closing are not used at all.
+ */
+export function checkCash(employee: EmployeeSummary, closing: ClosingCash, settled = false): CashCheck {
   const cacoCash = employee.byPaymentMethod[CASH_METHOD] ?? 0
   const cacoSpan = employee.byPaymentMethod[SPAN_METHOD] ?? 0
   const entry = closing.byUser[employee.userId.trim().toUpperCase()]
@@ -93,13 +100,7 @@ export function checkCash(employee: EmployeeSummary, closing: ClosingCash): Cash
     tabs,
     msap,
     // `|| 0`: a match can round to -0, which would print as «-0.00».
-    difference: !entry
-      ? null
-      : entry.difference !== null && entry.difference !== undefined
-        ? round2(entry.difference) || 0
-        : (entry.unchecked ?? 0) > 0
-          ? null
-          : round2((cash ?? 0) + (span ?? 0) - cacoCash - cacoSpan - (tabs ?? 0)) || 0,
+    difference: !entry ? null : settled ? 0 : round2((cash ?? 0) + (span ?? 0) - cacoCash - cacoSpan - (tabs ?? 0)) || 0,
   }
 }
 
@@ -213,4 +214,23 @@ export function checkDeposit(closing: ClosingCash, deposit: number): DepositChec
     deposit: round2(deposit),
     difference: round2(closingCash - deposit) || 0,
   }
+}
+
+/**
+ * Stage one, for the branch: the cash the employees counted against the deposit the report works out. With no
+ * deposit (the total report was not read) CACO's cash plus the TABS recorded at closing stands in. `ok`: nothing is
+ * short or over, so nothing more is looked at.
+ */
+export interface CashStage extends DepositCheck {
+  ok: boolean
+}
+
+export function checkCashStage(closing: ClosingCash, employees: readonly EmployeeSummary[], deposit: number | null): CashStage {
+  const expected =
+    deposit !== null
+      ? deposit
+      : employees.reduce((sum, employee) => sum + (employee.byPaymentMethod[CASH_METHOD] ?? 0), 0) +
+        Object.values(closing.byUser).reduce((sum, entry) => sum + (entry.tabs ?? 0), 0)
+  const stage = checkDeposit(closing, expected)
+  return { ...stage, ok: Math.abs(stage.difference) < 0.005 }
 }

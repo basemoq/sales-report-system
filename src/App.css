@@ -795,13 +795,13 @@ input[type='text']:focus {
   font-weight: 600;
 }
 
-/* Shift-closing cash against CACO: shortage red, surplus amber, a match green. */
+/* Shift-closing cash against CACO: shortage red, surplus green (14 December 2026), a match green. */
 .cash-short {
   color: var(--danger);
   font-weight: 700;
 }
 .cash-over {
-  color: var(--warn);
+  color: var(--ok);
   font-weight: 700;
 }
 .cash-ok {
@@ -1975,7 +1975,7 @@ details[open] > summary .collapsible-arrow {
   }
 
   .employee-table .employee-diff.cash-over {
-    background: var(--warn-soft);
+    background: var(--ok-soft);
   }
 
   .employee-table .employee-diff.cash-short {

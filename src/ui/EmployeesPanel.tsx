@@ -3,6 +3,7 @@ import {
   CASH_METHOD,
   SPAN_METHOD,
   checkCash,
+  checkCashStage,
   checkDeposit,
   checkSpan,
   requestClosingCash,
@@ -52,7 +53,7 @@ function printEmployees(panel: HTMLElement | null) {
   window.print()
 }
 
-/** Shortage red, surplus amber, a match green — the same reading as the shift closing. */
+/** Shortage red, surplus green, a match green — the same reading as the shift closing. */
 function differenceTone(difference: number): string {
   if (Math.abs(difference) < 0.005) return 'cash-ok'
   return difference < 0 ? 'cash-short' : 'cash-over'
@@ -150,14 +151,17 @@ export function EmployeesPanel({
   const counted = employees.every((employee) => employee.activations !== undefined)
   const activations = employees.reduce((sum, employee) => sum + (employee.activations ?? 0), 0)
   const cash = closing && closing.key === key ? closing.cash : null
-  const checks = cash ? employees.map((employee) => checkCash(employee, cash)) : null
+  // Cash first, for the branch. A match settles everything: no differences, and no SPAN check either.
+  const stage = cash ? checkCashStage(cash, employees, cashDeposit) : null
+  const settled = Boolean(stage && stage.ok && cash && cash.unmatched.length === 0)
+  const checks = cash ? employees.map((employee) => checkCash(employee, cash, settled)) : null
   const differenceTotal = checks ? checks.reduce((sum, check) => sum + (check.difference ?? 0), 0) : 0
   const shortages = checks
     ? checks.filter((check) => check.difference !== null && check.difference <= -0.005).length
     : 0
-  const span = checks && reconciliation !== null ? checkSpan(checks, reconciliation) : null
-  // The cash is proved once for the branch, against the deposit. A closing that could not be tied to a login
-  // has cash this sum would miss, so no verdict is given until it is: a false shortage is worse than none.
+  const span = checks && !settled && reconciliation !== null ? checkSpan(checks, reconciliation) : null
+  // The deposit line only when the deposit is known; a closing that could not be tied to a login has cash this sum
+  // would miss, so no verdict is given until it is: a false shortage is worse than none.
   const deposit =
     cash && cashDeposit !== null && cash.unmatched.length === 0 ? checkDeposit(cash, cashDeposit) : null
   const depositShort = deposit !== null && deposit.difference <= -0.005
