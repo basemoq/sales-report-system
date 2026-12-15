@@ -99,8 +99,11 @@ export function checkCash(employee: EmployeeSummary, closing: ClosingCash, settl
     span,
     tabs,
     msap,
-    // `|| 0`: a match can round to -0, which would print as «-0.00».
-    difference: !entry ? null : settled ? 0 : round2((cash ?? 0) + (span ?? 0) - cacoCash - cacoSpan - (tabs ?? 0)) || 0,
+    // `|| 0`: a match can round to -0, which would print as «-0.00». With no closing, nothing was counted against what
+    // CACO booked for him (15 December 2026) — unless the branch cash matches, or CACO booked him nothing in cash or SPAN.
+    difference: !entry
+      ? settled || cacoCash + cacoSpan === 0 ? null : round2(-(cacoCash + cacoSpan)) || 0
+      : settled ? 0 : round2((cash ?? 0) + (span ?? 0) - cacoCash - cacoSpan - (tabs ?? 0)) || 0,
   }
 }
 
@@ -223,6 +226,8 @@ export function checkDeposit(closing: ClosingCash, deposit: number): DepositChec
  */
 export interface CashStage extends DepositCheck {
   ok: boolean
+  /** The deposit was read from the report; otherwise CACO's cash (plus TABS) stood in for it. */
+  fromDeposit: boolean
 }
 
 export function checkCashStage(closing: ClosingCash, employees: readonly EmployeeSummary[], deposit: number | null): CashStage {
@@ -232,5 +237,5 @@ export function checkCashStage(closing: ClosingCash, employees: readonly Employe
       : employees.reduce((sum, employee) => sum + (employee.byPaymentMethod[CASH_METHOD] ?? 0), 0) +
         Object.values(closing.byUser).reduce((sum, entry) => sum + (entry.tabs ?? 0), 0)
   const stage = checkDeposit(closing, expected)
-  return { ...stage, ok: Math.abs(stage.difference) < 0.005 }
+  return { ...stage, ok: Math.abs(stage.difference) < 0.005, fromDeposit: deposit !== null }
 }
