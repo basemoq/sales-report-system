@@ -4,7 +4,6 @@ import {
   SPAN_METHOD,
   checkCash,
   checkCashStage,
-  checkDeposit,
   checkSpan,
   requestClosingCash,
   type CashCheck,
@@ -155,16 +154,14 @@ export function EmployeesPanel({
   const stage = cash ? checkCashStage(cash, employees, cashDeposit) : null
   const settled = Boolean(stage && stage.ok && cash && cash.unmatched.length === 0)
   const checks = cash ? employees.map((employee) => checkCash(employee, cash, settled)) : null
-  const differenceTotal = checks ? checks.reduce((sum, check) => sum + (check.difference ?? 0), 0) : 0
   const shortages = checks
     ? checks.filter((check) => check.difference !== null && check.difference <= -0.005).length
     : 0
   const span = checks && !settled && reconciliation !== null ? checkSpan(checks, reconciliation) : null
-  // The deposit line only when the deposit is known; a closing that could not be tied to a login has cash this sum
-  // would miss, so no verdict is given until it is: a false shortage is worse than none.
-  const deposit =
-    cash && cashDeposit !== null && cash.unmatched.length === 0 ? checkDeposit(cash, cashDeposit) : null
-  const depositShort = deposit !== null && deposit.difference <= -0.005
+  // The cash line and the notice come from stage one whether or not the deposit was read (CACO's cash stands in for it):
+  // a difference is always said, in either direction (15 December 2026).
+  const deposit = stage
+  const cashOff = stage !== null && !stage.ok
   // CACO's cash and SPAN first, then any other method; the closing's own columns come after them all.
   const found = [...new Set(employees.flatMap((employee) => Object.keys(employee.byPaymentMethod)))]
   const lead = [CASH_METHOD, SPAN_METHOD].filter((method) => found.includes(method))
@@ -198,12 +195,10 @@ export function EmployeesPanel({
         {checks && (
           <>
             {' · '}
-            <span className={differenceTone(differenceTotal)} data-cash-brief>
-              {shortages > 0
-                ? `عجز عند ${formatCount(shortages)} · الفرق ${formatMoney(differenceTotal)} ريال`
-                : depositShort
-                  ? `عجز في الإيداع ${formatMoney(deposit.difference)} ريال`
-                  : 'الكاش مطابق لإغلاق الشفت'}
+            <span className={differenceTone(cashOff ? stage.difference : 0)} data-cash-brief>
+              {cashOff
+                ? `فرق في الكاش ${formatMoney(stage.difference)} ريال${shortages > 0 ? ` · عجز عند ${formatCount(shortages)}` : ''}`
+                : 'الكاش مطابق لإغلاق الشفت'}
             </span>
           </>
         )}
@@ -213,7 +208,7 @@ export function EmployeesPanel({
       )}
       {deposit && (
         <p className={`span-check ${differenceTone(deposit.difference)}`} data-deposit-check>
-          الكاش: التقفيلات {formatMoney(deposit.closingCash)} · الإيداع {formatMoney(deposit.deposit)} ·{' '}
+          الكاش: التقفيلات {formatMoney(deposit.closingCash)} · {deposit.fromDeposit ? 'الإيداع' : 'كاش الكاكو'} {formatMoney(deposit.deposit)} ·{' '}
           {Math.abs(deposit.difference) < 0.005 ? 'مطابق' : `الفرق ${formatMoney(deposit.difference)}`}
         </p>
       )}

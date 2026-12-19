@@ -38,7 +38,7 @@ describe('checkCash', () => {
     expect(checkCash(employee('Basem.Alawalgy', 350, 200), closing).difference).toBe(50)
   })
 
-  it('shows no difference for an employee with no closing', () => {
+  it('with no closing, says what CACO booked for him as a shortage — unless the branch cash matches', () => {
     expect(checkCash(employee('Ali.Test', 120.5, 30), closing)).toEqual({
       cacoCash: 120.5,
       cacoSpan: 30,
@@ -46,8 +46,10 @@ describe('checkCash', () => {
       span: null,
       tabs: null,
       msap: null,
-      difference: null,
+      difference: -150.5,
     })
+    expect(checkCash(employee('Ali.Test', 120.5, 30), closing, true).difference).toBeNull()
+    expect(checkCash(employee('Ali.Test'), closing).difference).toBeNull()   // CACO booked him nothing in cash or SPAN
   })
 
   it('treats an employee with no cash or SPAN in CACO as zero', () => {
@@ -95,6 +97,7 @@ describe('the difference from CACO, and the mada reconciliation (14 December 202
   it('is zero for every employee once the branch cash matches the deposit', () => {
     expect(checkCash(employee('Basem.Alawalgy', 536.51, 208.71), closings, true).difference).toBe(0)
     expect(checkCash(employee('Ali.Test', 10, 10), closings, true).difference).toBeNull()
+    expect(checkCash(employee('Ali.Test', 10, 10), closings).difference).toBe(-20)
   })
 
   it('carries the MSAP (app) sales recorded at closing, for its own column', () => {
@@ -123,14 +126,14 @@ describe('stage one: the branch cash against the deposit', () => {
   const staff = [employee('A.User', 480, 100), employee('B.User', 500, 0)]
 
   it('is settled when the cash matches the deposit, and not otherwise', () => {
-    expect(checkCashStage(closing, staff, 1000)).toMatchObject({ closingCash: 1000, deposit: 1000, difference: 0, ok: true })
+    expect(checkCashStage(closing, staff, 1000)).toMatchObject({ closingCash: 1000, deposit: 1000, difference: 0, ok: true, fromDeposit: true })
     expect(checkCashStage(closing, staff, 1100)).toMatchObject({ difference: -100, ok: false })
     expect(checkCashStage(closing, staff, 900)).toMatchObject({ difference: 100, ok: false })
   })
 
   it('stands CACO’s cash plus the TABS recorded at closing in when no deposit was read', () => {
     // CACO cash 480 + 500 = 980, TABS 20 ⇒ 1000 against the 1000 counted
-    expect(checkCashStage(closing, staff, null)).toMatchObject({ deposit: 1000, difference: 0, ok: true })
+    expect(checkCashStage(closing, staff, null)).toMatchObject({ deposit: 1000, difference: 0, ok: true, fromDeposit: false })
     expect(checkCashStage(closing, [employee('A.User', 480, 100), employee('B.User', 560, 0)], null).ok).toBe(false)
   })
 })
@@ -215,5 +218,29 @@ describe('closings without the BSS total, and the cash proved against the deposi
     const closing = { byUser: { A: { ...entry(0, 0), cash: 900 } }, unmatched: [] }
     expect(checkDeposit(closing, 1000).difference).toBe(-100)
     expect(checkDeposit(closing, 850).difference).toBe(50)
+  })
+})
+
+describe('the day an employee has no closing (15 December 2026)', () => {
+  // The totals card read 0.98 green and «الكاش مطابق»: the closing cash (934.00) was 531.87 short of CACO's cash
+  // (1,465.87) because one login never closed, but only the logins with a closing were summed.
+  const closing = {
+    byUser: {
+      'A.USER': { cash: 500, span: 400, tabs: null, msap: null, difference: null, closings: 1 },
+      'B.USER': { cash: 434, span: 576.96, tabs: null, msap: null, difference: null, closings: 1 },
+    },
+    unmatched: [],
+  }
+  const staff = [employee('A.User', 480, 400), employee('B.User', 453, 449.62), employee('C.User', 532.87, 0)]
+
+  it('says the cash is off even with no deposit read, in the cash CACO booked', () => {
+    const stage = checkCashStage(closing, staff, null)
+    expect(stage).toMatchObject({ closingCash: 934, deposit: 1465.87, difference: -531.87, ok: false, fromDeposit: false })
+  })
+
+  it('shows the login that never closed its CACO total as a shortage, so the totals are not left looking matched', () => {
+    const checks = staff.map((e) => checkCash(e, closing))
+    expect(checks.map((c) => c.difference)).toEqual([20, 108.34, -532.87])
+    expect(checks.reduce((sum, c) => sum + (c.difference ?? 0), 0)).toBeCloseTo(-404.53, 2)
   })
 })
