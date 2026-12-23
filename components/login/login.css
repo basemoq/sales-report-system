@@ -1,0 +1,393 @@
+/*
+ * A sign-in screen that carries its own palette, so it can be dropped into a
+ * project that has none and still look like itself. Every value is a custom
+ * property on `.auth`: point them at the host app's tokens and the screen takes
+ * that app's identity without a line of this file changing.
+ */
+
+/* The host page may not set this, and every width here assumes it. */
+.auth,
+.auth *,
+.auth *::before,
+.auth *::after {
+  box-sizing: border-box;
+}
+
+.auth {
+  --auth-brand: #14417a;
+  --auth-brand-2: #0f6f74;
+  --auth-brand-3: #3b5fae;
+  --auth-on-brand: #ffffff;
+  --auth-bg: #f4f6f9;
+  --auth-surface: #ffffff;
+  --auth-text: #17222f;
+  --auth-muted: #5d6b7d;
+  --auth-line: #cfd6e0;
+  --auth-danger: #a4231d;
+  --auth-ok: #10613e;
+  /* Measured, not picked: 10.2:1 on the card, 9.4:1 on the page behind it. */
+  --auth-focus: #14417a;
+  --auth-radius: 16px;
+
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  overflow: hidden;
+  background: var(--auth-bg);
+  color: var(--auth-text);
+  font-family: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  .auth {
+    --auth-brand: #7ea8e0;
+    --auth-brand-2: #3fa8a0;
+    --auth-brand-3: #5b7fd4;
+    --auth-on-brand: #0d141d;
+    --auth-bg: #0d141d;
+    --auth-surface: #141d29;
+    --auth-text: #e6ecf4;
+    --auth-muted: #9aa8bb;
+    --auth-line: #33445c;
+    --auth-danger: #f2837a;
+    --auth-ok: #5cc48e;
+    /* 11.1:1 on the card, 12.1:1 on the page. */
+    --auth-focus: #b9d4f2;
+  }
+}
+
+/* ---------- the moving ground ---------- */
+
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.aurora-wash {
+  position: absolute;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 50%;
+  /* A wash, not a blob with an edge: it has no boundary of its own. */
+  filter: blur(72px);
+  opacity: 0.72;
+  will-change: transform;
+}
+
+.aurora-wash.a {
+  inset-inline-start: -15vmax;
+  top: -20vmax;
+  background: radial-gradient(circle, var(--auth-brand) 0%, transparent 68%);
+  animation: aurora-a 22s ease-in-out infinite;
+}
+
+.aurora-wash.b {
+  inset-inline-end: -18vmax;
+  top: -10vmax;
+  background: radial-gradient(circle, var(--auth-brand-2) 0%, transparent 68%);
+  animation: aurora-b 27s ease-in-out infinite;
+}
+
+.aurora-wash.c {
+  inset-inline-start: 10vmax;
+  bottom: -30vmax;
+  background: radial-gradient(circle, var(--auth-brand-3) 0%, transparent 68%);
+  animation: aurora-c 31s ease-in-out infinite;
+}
+
+/*
+ * Film grain over the washes. Three blurred circles alone band visibly on a
+ * wide screen; a little noise on top breaks the bands up and costs one tiny
+ * tiling image rather than a second paint layer.
+ */
+.aurora-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+
+@keyframes aurora-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(12vmax, 8vmax, 0) scale(1.15); }
+  66% { transform: translate3d(-6vmax, 14vmax, 0) scale(0.95); }
+}
+
+@keyframes aurora-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  40% { transform: translate3d(-14vmax, 12vmax, 0) scale(0.9); }
+  70% { transform: translate3d(-4vmax, 24vmax, 0) scale(1.2); }
+}
+
+@keyframes aurora-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(16vmax, -14vmax, 0) scale(1.18); }
+}
+
+/* ---------- the card ---------- */
+
+.auth-card {
+  position: relative;
+  width: min(26rem, 100%);
+  padding: 2rem 1.75rem 1.5rem;
+  border: 1px solid rgb(from var(--auth-surface) r g b / 55%);
+  border-radius: var(--auth-radius);
+  background: rgb(from var(--auth-surface) r g b / 82%);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 0 24px 60px -24px rgb(16 32 56 / 35%);
+}
+
+.auth-brand {
+  margin: 0 0 1.5rem;
+  color: var(--auth-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.auth-head {
+  margin: 0 0 0.3rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.auth-sub {
+  margin: 0 0 1.5rem;
+  color: var(--auth-muted);
+  font-size: 0.9rem;
+}
+
+.auth-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+/*
+ * A row that belongs to some modes and not others. The height is carried by a
+ * grid track going from `0fr` to `1fr`, which the browser interpolates, so the
+ * rows below slide rather than jump and nothing is measured in JavaScript.
+ */
+.auth-row {
+  display: grid;
+  grid-template-rows: 0fr;
+  /*
+   * A layout animation, knowingly. It runs for 420 ms, once, on a deliberate
+   * switch between two modes, over three rows of one small card — not on a
+   * scroll, a list or anything that repeats. The alternatives are worse: a
+   * height measured in JavaScript lays the page out just the same with more
+   * code, and a card sized to the taller form leaves a hole under the shorter
+   * one. Reduced motion skips it entirely.
+   */
+  /* unslop-anything-ignore animate-layout */
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease;
+  opacity: 0;
+}
+
+.auth-row.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.auth-row-inner {
+  overflow: hidden;
+  /* The gap the form would have given this row, paid from inside it instead,
+     so a closed row takes no space at all. */
+  padding-block-end: 0;
+  /* The same accepted trade as the row above. */
+  /* unslop-anything-ignore animate-layout */
+  transition: padding-block-end 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-row.is-open .auth-row-inner {
+  padding-block-end: 0.85rem;
+}
+
+/* ---------- fields ---------- */
+
+.auth-field {
+  position: relative;
+}
+
+.auth-input {
+  font: inherit;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 1.35rem 0.9rem 0.5rem;
+  border: 1px solid var(--auth-line);
+  border-radius: 12px;
+  background: rgb(from var(--auth-surface) r g b / 70%);
+  color: inherit;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.auth-input:hover:not(:disabled) {
+  border-color: var(--auth-brand);
+}
+
+.auth-input:focus {
+  outline: 2px solid var(--auth-focus);
+  outline-offset: 2px;
+  border-color: var(--auth-brand);
+}
+
+.auth-label {
+  position: absolute;
+  inset-inline-start: 0.95rem;
+  top: 1rem;
+  color: var(--auth-muted);
+  font-size: 0.95rem;
+  pointer-events: none;
+  transform-origin: inline-start top;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+/* `placeholder=" "` on the input is what makes `:placeholder-shown` mean
+   "empty" here, which is the only way CSS can see an empty field. */
+.auth-input:focus + .auth-label,
+.auth-input:not(:placeholder-shown) + .auth-label {
+  transform: translateY(-0.62rem) scale(0.78);
+  color: var(--auth-brand);
+}
+
+.auth-reveal {
+  position: absolute;
+  inset-inline-end: 0.35rem;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: -1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--auth-muted);
+  cursor: pointer;
+}
+
+.auth-reveal:hover { color: var(--auth-text); }
+
+.auth-reveal svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* ---------- actions ---------- */
+
+.auth-submit {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  margin-top: 0.25rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--auth-brand);
+  color: var(--auth-on-brand);
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.18s ease, transform 0.12s ease;
+}
+
+.auth-submit:hover:not(:disabled) { filter: brightness(1.08); }
+.auth-submit:active:not(:disabled) { transform: translateY(1px); }
+.auth-submit:disabled { cursor: progress; opacity: 0.75; }
+
+.auth-spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  animation: auth-spin 0.8s linear infinite;
+}
+
+@keyframes auth-spin {
+  to { transform: rotate(1turn); }
+}
+
+.auth-link {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--auth-brand);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-forgot {
+  justify-self: start;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.auth-switch {
+  margin: 1.25rem 0 0;
+  color: var(--auth-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+:where(.auth) :where(button, input):focus-visible {
+  outline: 2px solid var(--auth-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- what it says back ---------- */
+
+.auth-error,
+.auth-ok {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.auth-error { color: var(--auth-danger); }
+.auth-ok { color: var(--auth-ok); }
+
+.auth-error svg,
+.auth-ok svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+/* ---------- for those who would rather not ---------- */
+
+/*
+ * The colours are the point; the drifting is decoration. Under a reduced-motion
+ * preference the washes hold their opening position and everything else loses
+ * its transition, so the screen still looks like itself and nothing moves.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .auth *,
+  .auth *::before,
+  .auth *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .aurora-wash {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .auth-spinner {
+    animation: auth-spin 1.4s steps(8) infinite !important;
+  }
+}
